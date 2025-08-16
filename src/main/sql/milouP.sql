@@ -1,5 +1,5 @@
-create database if not exists milou;
-use milou;
+CREATE DATABASE IF NOT EXISTS milou;
+USE milou;
 
 CREATE TABLE users (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -15,7 +15,7 @@ CREATE TABLE emails (
     subject VARCHAR(255) NOT NULL,
     body TEXT NOT NULL,
     date DATETIME NOT NULL,
-    FOREIGN KEY (sender_id) REFERENCES users(id)
+    FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE email_recipients (
@@ -27,6 +27,14 @@ CREATE TABLE email_recipients (
 );
 
 CREATE TABLE email_read_users (
+    email_id INT NOT NULL,
+    user_id INT NOT NULL,
+    PRIMARY KEY (email_id, user_id),
+    FOREIGN KEY (email_id) REFERENCES emails(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE email_deleted_users (
     email_id INT NOT NULL,
     user_id INT NOT NULL,
     PRIMARY KEY (email_id, user_id),

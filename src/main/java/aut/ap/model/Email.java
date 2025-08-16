@@ -35,6 +35,14 @@ public class Email {
     )
     private Set<User> readUsers = new HashSet<>();
 
+    @ManyToMany
+    @JoinTable(
+            name = "email_deleted_users",
+            joinColumns = @JoinColumn(name = "email_id"),
+            inverseJoinColumns = @JoinColumn(name = "user_id")
+    )
+    private Set<User> deletedByUsers = new HashSet<>();
+
     @Column(nullable = false)
     private String subject;
 
@@ -54,7 +62,6 @@ public class Email {
         this.body = body;
         this.date = date;
     }
-
 
     public int getId() {
         return id;
@@ -86,6 +93,13 @@ public class Email {
     }
     public void setReadUsers(Set<User> readUsers) {
         this.readUsers = readUsers;
+    }
+
+    public Set<User> getDeletedByUsers() {
+        return deletedByUsers;
+    }
+    public void setDeletedByUsers(Set<User> deletedByUsers) {
+        this.deletedByUsers = deletedByUsers;
     }
 
     public String getSubject() {

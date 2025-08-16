@@ -6,7 +6,7 @@ import aut.ap.util.CodeGenerator;
 
 import java.time.*;
 import java.util.*;
-import java.util.stream.*;
+import java.util.stream.Collectors;
 
 public class EmailService {
 
@@ -35,7 +35,6 @@ public class EmailService {
             return null;
         }
     }
-
 
     public void showEmails(User user, String type) {
         if (user == null) throw new IllegalArgumentException("User cannot be null");
@@ -68,10 +67,14 @@ public class EmailService {
             if (code == null || code.isBlank()) throw new IllegalArgumentException("Email code cannot be empty");
 
             Email email = emailDao.findByCode(code);
-            if (email == null) throw new IllegalArgumentException("Email not found");
+            if (email == null)
+                throw new IllegalArgumentException("Email not found");
 
             if (!email.getSender().equals(user) && !email.getRecipients().contains(user))
                 throw new IllegalArgumentException("You cannot read this email");
+
+            if (email.getDeletedByUsers().contains(user))
+                throw new IllegalArgumentException("This email has been deleted for you");
 
             String rec = email.getRecipients().stream()
                     .map(User::getEmail)
@@ -92,15 +95,13 @@ public class EmailService {
         }
     }
 
-
     public String replyToEmail(User sender, String code, String body) {
         if (sender == null) throw new IllegalArgumentException("Sender cannot be null");
         if (body == null || body.isBlank()) throw new IllegalArgumentException("Body cannot be empty");
 
         try {
             Email original = emailDao.findByCode(code);
-            if (original == null)
-                throw new IllegalArgumentException("Original email not found");
+            if (original == null) throw new IllegalArgumentException("Original email not found");
 
             if (!original.getRecipients().contains(sender))
                 throw new IllegalArgumentException("You cannot reply to this email");
@@ -117,13 +118,11 @@ public class EmailService {
             Email reply = new Email(newCode, sender, allRecipients, subject, body, LocalDateTime.now());
             emailDao.save(reply);
             return newCode;
-
         } catch (IllegalArgumentException e) {
             System.out.println("Error replying to email: " + e.getMessage());
             return null;
         }
     }
-
 
     public String forwardEmail(User sender, String code, List<String> recipientsInput) {
         if (sender == null) throw new IllegalArgumentException("Sender cannot be null");
@@ -147,10 +146,45 @@ public class EmailService {
             Email forwarded = new Email(newCode, sender, recipients, subject, original.getBody(), LocalDateTime.now());
             emailDao.save(forwarded);
             return newCode;
-
         } catch (IllegalArgumentException e) {
             System.out.println("Error forwarding email: " + e.getMessage());
             return null;
+        }
+    }
+
+    public void deleteEmailForRecipient(User user, Email email) {
+        if (user == null || email == null)
+            throw new IllegalArgumentException("User or Email cannot be null");
+
+        try {
+            emailDao.markAsDeletedByRecipient(email.getId(), user.getId());
+            System.out.println("Email deleted for recipient: " + user.getEmail());
+        } catch (Exception e) {
+            System.out.println("Failed to delete email: " + e.getMessage());
+        }
+    }
+
+    public void deleteEmailByCode(User user, String code) {
+        if (user == null || code == null || code.isBlank()) {
+            System.out.println("User or code cannot be null/empty.");
+            return;
+        }
+
+        try {
+            Email email = emailDao.findByCode(code);
+            if (email == null) {
+                System.out.println("Email not found.");
+                return;
+            }
+
+            if (!email.getRecipients().contains(user)) {
+                System.out.println("You cannot delete this email.");
+                return;
+            }
+
+            deleteEmailForRecipient(user, email);
+        } catch (Exception e) {
+            System.out.println("Failed to delete email: " + e.getMessage());
         }
     }
 
@@ -174,7 +208,9 @@ public class EmailService {
         if (user == null) throw new IllegalArgumentException("User cannot be null");
         List<Email> all = emailDao.findAllWithRecipientsAndReadUsers();
         return all.stream()
-                .filter(e -> e.getRecipients().contains(user) && !e.getReadUsers().contains(user))
+                .filter(e -> e.getRecipients().contains(user)
+                        && !e.getReadUsers().contains(user)
+                        && !e.getDeletedByUsers().contains(user))
                 .sorted(Comparator.comparing(Email::getDate).reversed())
                 .toList();
     }
